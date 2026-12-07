@@ -1464,6 +1464,7 @@
   function toNum(v) { var n = Number(v); return isFinite(n) && n > 0 ? n : 0; }
   function num(n) { return Number(n).toLocaleString('zh-TW', { maximumFractionDigits: 6 }); }
   function pct(a, b) { return b > 0 ? Math.round(a / b * 100) : 0; }
+  function pctU(a, b) { return b > 0 ? Math.floor(a / b * 100) : 0; } // 預算使用率：無條件捨去，避免還沒用完就顯示 100%
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
@@ -1758,7 +1759,7 @@
     // 小統計
     var n = travelers(t), dl = dailyLimit(t);
     var minis = [
-      ['已使用', t.totalBudget ? pct(spent, t.totalBudget) + '%' : '—'],
+      ['已使用', t.totalBudget ? pctU(spent, t.totalBudget) + '%' : '—'],
       ['每人預算（' + n + ' 人）', t.totalBudget ? money(t.totalBudget / n) : '—'],
       [dl.auto ? '每日預算（平均）' : '每日上限', dl.v ? money(dl.v) : '—'],
       ['緊急備用金', t.reserve ? money(t.reserve) : '—'],
@@ -1776,7 +1777,7 @@
       var p = b > 0 ? Math.min(100, s / b * 100) : (s > 0 ? 100 : 0);
       var info = [];
       if (t.totalBudget && b) info.push('占預算 ' + pct(b, t.totalBudget) + '%');
-      if (b) info.push('已用 ' + pct(s, b) + '%');
+      if (b) info.push('已用 ' + pctU(s, b) + '%');
       rows += '<tr><td class="catcell"><span class="tag">' + catIcon(c) + c + '</span>' +
         (info.length ? '<span class="meta">' + info.join('・') + '</span>' : '') +
         '<div class="bar"><span class="' + (s > b ? 'over' : '') + '" style="width:' + p + '%"></span></div></td>' +
@@ -1790,7 +1791,7 @@
     var alerts = [], th = t.alertPct || 80, td = today();
     if (!t.totalBudget) alerts.push(['w', '還沒設定總預算，先到「旅行」分頁設定預算吧。']);
     else {
-      var up = pct(spent, t.totalBudget);
+      var up = pctU(spent, t.totalBudget);
       if (spent > t.totalBudget) alerts.push(['d', '已超出總預算 ' + money(spent - t.totalBudget) + '。']);
       else if (up >= th) alerts.push(['w', '總預算已使用 ' + up + '%，已達提醒門檻 ' + th + '%。']);
       if (t.reserve && left >= 0 && left < t.reserve) alerts.push(['w', '剩餘預算 ' + money(left) + '，已低於緊急備用金 ' + money(t.reserve) + '。']);
@@ -1798,7 +1799,7 @@
     CATEGORIES.forEach(function (c) {
       var b = t.catBudgets[c] || 0, s = spentByCat[c];
       if (b && s > b) alerts.push(['d', c + '已超支 ' + money(s - b) + '。']);
-      else if (b && pct(s, b) >= th) alerts.push(['w', c + '預算已使用 ' + pct(s, b) + '%。']);
+      else if (b && pctU(s, b) >= th) alerts.push(['w', c + '預算已使用 ' + pctU(s, b) + '%。']);
     });
     var inTrip = t.startDate && t.endDate && td >= t.startDate && td <= t.endDate;
     if (inTrip) {
@@ -3479,12 +3480,12 @@
     $('dashLeft').className = 'dash-big' + (D.left < 0 ? ' neg' : '');
     $('dashBarWrap').className = 'pbar lv' + lv;
     $('dashBar').style.width = Math.min(100, D.pct) + '%';
-    $('dashBarWrap').setAttribute('aria-label', '預算使用率 ' + Math.round(D.pct) + '%');
+    $('dashBarWrap').setAttribute('aria-label', '預算使用率 ' + Math.floor(D.pct) + '%');
     $('dashStatus').className = 'dash-status lv' + lv; $('dashStatus').textContent = st;
     var k = [
       ['總預算', t.totalBudget ? money(t.totalBudget) : '—', ''],
       ['已花費', money(D.spent), D.pre ? '含行前已付 ' + money(D.pre) : ''],
-      ['使用率', t.totalBudget ? Math.round(D.pct) + '%' : '—', ''],
+      ['使用率', t.totalBudget ? Math.floor(D.pct) + '%' : '—', ''],
       ['今日花費', money(D.todaySpent), ''],
       ['剩餘天數', D.phase === 'during' ? D.daysLeft + ' 天' : D.phase === 'before' ? D.days + ' 天' : D.phase === 'after' ? '0 天' : '—', D.phase === 'during' ? '含今天' : ''],
       ['每日建議可花', (D.phase === 'during' || D.phase === 'before') && (t.totalBudget || t.tripBudget) ? money(Math.max(0, D.daily)) : '—', D.phase === 'during' ? '依剩餘預算自動調整' : '']
