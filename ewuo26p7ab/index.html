@@ -904,8 +904,8 @@
           <select id="expCat" class="vh" tabindex="-1" aria-hidden="true"></select>
         </div>
         <div>
-          <label for="expItem">花費項目</label>
-          <input id="expItem" type="text" list="itemList" placeholder="例如：機場快線">
+          <label for="expItem">花費項目 <span class="hint" style="display:inline;font-weight:400">（選填）</span></label>
+          <input id="expItem" type="text" list="itemList" placeholder="例如：機場快線（沒填會用類別名稱）">
           <datalist id="itemList"></datalist>
         </div>
         <div>
@@ -2060,7 +2060,6 @@
 
     var err = [];
     if (!date) err.push('日期');
-    if (!item) err.push('花費項目');
     if (CATEGORIES.indexOf(cat) < 0) err.push('類別');
     if (!rows.length && !(input > 0)) err.push('金額（需大於 0）');
     if (cur !== 'TWD' && !(rate > 0)) err.push('匯率（需大於 0）');
@@ -2068,6 +2067,7 @@
     var instRaw = $('expInst').value, inst = Math.round(Number(instRaw));
     if (instRaw !== '' && !(inst >= 2)) err.push('分期期數（至少 2 期，不分期請留白）');
     if (err.length) { $('formError').textContent = '請填寫：' + err.join('、'); return; }
+    if (!item) item = cat;
     if (proxy && payer === POOL) { $('formError').textContent = '代購請選擇實際付錢的人，不要用公費。'; return; }
 
     var adj = cardAdjFor(t, cur, pay);
@@ -2915,7 +2915,7 @@
   function quickApply() {
     var r = quickParse($('quickIn').value), msg = $('quickMsg'), done = [], miss = [];
     if (!$('quickIn').value.trim()) { msg.textContent = '先在上面輸入，例如「拉麵 1200 日圓 刷卡」。'; return; }
-    if (r.item) { $('expItem').value = r.item; done.push('項目'); } else miss.push('花費項目');
+    if (r.item) { $('expItem').value = r.item; done.push('項目'); }
     if (r.cur && r.cur !== $('expCurrency').value) { $('expCurrency').value = r.cur; onCurrencyChange(); }
     if (r.cur) done.push('幣別');
     if (r.pay) { $('expPay').value = r.pay; done.push('付款方式'); }
