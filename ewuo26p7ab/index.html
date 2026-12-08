@@ -1743,7 +1743,7 @@
       ts = (fx2(t, Math.abs(todayLeft)) ? fx2(t, Math.abs(todayLeft)) + '・' : '') + '今天可用 ' + money(dailyAvail) + '，已花 ' + money(spentToday);
       if (daysLeft > 1) {
         var nextDaily = (tripBudget - before - spentToday) / (daysLeft - 1);
-        th0 = (neg0 ? '今天花超過了，' : '') + '明天起每天可用約 ' + money(nextDaily) + (fx2(t, nextDaily) ? '（' + fx2(t, nextDaily) + '）' : '') + '，還剩 ' + (daysLeft - 1) + ' 天。';
+        th0 = (neg0 ? '今天花超過了，' : '') + (spentToday < dailyAvail ? '今天如果不再花，' : '') + '明天起每天可用約 ' + money(nextDaily) + (fx2(t, nextDaily) ? '（' + fx2(t, nextDaily) + '）' : '') + '，還剩 ' + (daysLeft - 1) + ' 天。';
       } else th0 = '今天是最後一天。';
     }
     if (t.displayCur && curRate(t, t.displayCur) > 0 && daysAll && td0 >= t.startDate && td0 <= t.endDate) {
