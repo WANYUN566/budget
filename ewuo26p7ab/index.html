@@ -494,13 +494,19 @@
     .today-v { animation: cardIn .6s ease-out .1s both; }
   }
   /* 我的行程 */
-  .fltbox { background: var(--oat); border-radius: 14px; padding: 12px 14px; margin: 0 0 12px; }
-  .fltbox h3 { margin: 0 0 4px; font-size: .95rem; color: var(--caramel); }
-  .fltrow { display: grid; grid-template-columns: 3.2em repeat(4, minmax(0, 1fr)); gap: 6px 8px; align-items: end; margin-top: 8px; }
-  .fltrow > b { align-self: center; font-size: .9rem; }
-  .fltrow label { font-size: .78rem; margin: 0 0 2px; }
-  .fltrow input { min-width: 0; width: 100%; }
-  @media (max-width: 560px) { .fltrow { grid-template-columns: 1fr 1fr; } .fltrow > b { grid-column: 1 / -1; } }
+  .fltbox { border: 1px dashed var(--milktea); border-radius: 12px; padding: 0 12px; margin: 0 0 12px; }
+  .fltbox > summary { list-style: none; cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--caramel); font-size: .92rem; }
+  .fltbox > summary::-webkit-details-marker { display: none; }
+  .fltbox > summary .fsum { flex: 1; text-align: right; font-weight: 400; font-size: .8rem; color: var(--muted); overflow-wrap: anywhere; }
+  .fltbox > summary::after { content: '▾'; color: var(--caramel); }
+  .fltbox[open] > summary::after { content: '▴'; }
+  .fltbox[open] { padding-bottom: 10px; }
+  .fltrow { display: grid; grid-template-columns: 2.6em 1fr 1.5fr 1fr 1fr; gap: 4px 6px; align-items: end; margin-top: 6px; }
+  .fltrow > b { align-self: center; font-size: .85rem; }
+  .fltrow > div { min-width: 0; }
+  .fltrow label { font-size: .72rem; margin: 0 0 1px; color: var(--muted); }
+  .fltrow input { min-width: 0; width: 100%; min-height: 36px !important; padding: 4px 6px; font-size: .88rem; }
+  @media (max-width: 560px) { .fltrow { grid-template-columns: 1.2fr 1fr 1fr; margin-top: 10px; } .fltrow > b { grid-column: 1 / 2; } .fltrow > .fno { grid-column: 2 / -1; } }
   .pitem.flt .pic { background: var(--sage-light); color: var(--sage-text); font-size: 1rem; }
   .pday { border-top: 1px dashed var(--line); padding: 10px 0 4px; }
   .pday:first-of-type { border-top: 0; }
@@ -1260,22 +1266,22 @@
     <div class="card noprint" id="planCard">
       <h2 data-kicker="MY ITINERARY">我的行程（選填）</h2>
       <p class="hint" style="margin-top:0">把排好的行程放進來，記帳時點一下店名就能自動填好項目和類別。行程是從哪裡來的都可以。</p>
-      <div class="fltbox" id="fltBox">
-        <h3>✈️ 來回航班（選填）</h3>
-        <p class="hint" style="margin:0">填起飛和抵達時間就好，會顯示在下面第一天和最後一天的行程裡。日期沒填會用出發、回程日期。</p>
+      <details class="fltbox" id="fltBox">
+        <summary>✈️ 來回航班（選填）<span class="fsum" id="fltSum"></span></summary>
+        <p class="hint" style="margin:0;font-size:.78rem">填起飛和抵達時間就好，會顯示在第一天和最後一天。日期沒填會用出發、回程日期。</p>
         <div class="fltrow"><b>去程</b>
+          <div class="fno"><input id="fOutNo" type="text" maxlength="20" aria-label="航班號碼（選填）" placeholder="航班（選填）例如 CI120" data-f="out.no"></div>
           <div><label for="fOutDate">日期</label><input id="fOutDate" type="date" data-f="out.date"></div>
           <div><label for="fOutDep">起飛</label><input id="fOutDep" type="time" data-f="out.dep"></div>
           <div><label for="fOutArr">抵達</label><input id="fOutArr" type="time" data-f="out.arr"></div>
-          <div><label for="fOutNo">航班（選填）</label><input id="fOutNo" type="text" maxlength="20" placeholder="例如 CI120" data-f="out.no"></div>
         </div>
         <div class="fltrow"><b>回程</b>
+          <div class="fno"><input id="fRetNo" type="text" maxlength="20" aria-label="航班號碼（選填）" placeholder="航班（選填）例如 CI121" data-f="ret.no"></div>
           <div><label for="fRetDate">日期</label><input id="fRetDate" type="date" data-f="ret.date"></div>
           <div><label for="fRetDep">起飛</label><input id="fRetDep" type="time" data-f="ret.dep"></div>
           <div><label for="fRetArr">抵達</label><input id="fRetArr" type="time" data-f="ret.arr"></div>
-          <div><label for="fRetNo">航班（選填）</label><input id="fRetNo" type="text" maxlength="20" placeholder="例如 CI121" data-f="ret.no"></div>
         </div>
-      </div>
+      </details>
       <div class="actions" style="margin-top:0"><button type="button" class="small" id="planFileTop">匯入行程檔案（PDF、文字檔）</button></div>
       <details class="more pastebox" id="pasteBox">
         <summary>或貼上整段行程（從備忘錄、LINE、Google 文件複製）</summary>
@@ -3278,7 +3284,10 @@
     return '<div class="pitem flt"><span class="pic" aria-hidden="true">✈️</span><div class="pn"><b>' + (k === 'out' ? '去程航班' : '回程航班') + '</b><span>' + esc(fltText(x)) + '</span></div></div>';
   }
   function fillFlights(t) {
-    var f = t.flights || blankFlights();
+    var f = t.flights || blankFlights(), fd = fltDays(t), s = [];
+    if (fd.out) s.push('去程 ' + (f.out.dep || '—') + (f.out.arr ? '→' + f.out.arr : ''));
+    if (fd.ret) s.push('回程 ' + (f.ret.dep || '—') + (f.ret.arr ? '→' + f.ret.arr : ''));
+    $('fltSum').textContent = s.length ? s.join('｜') : '還沒填';
     Array.prototype.forEach.call(document.querySelectorAll('#fltBox [data-f]'), function (el) {
       var p = el.dataset.f.split('.'); if (document.activeElement !== el) el.value = f[p[0]][p[1]] || '';
     });
