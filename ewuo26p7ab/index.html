@@ -494,6 +494,14 @@
     .today-v { animation: cardIn .6s ease-out .1s both; }
   }
   /* 我的行程 */
+  .fltbox { background: var(--oat); border-radius: 14px; padding: 12px 14px; margin: 0 0 12px; }
+  .fltbox h3 { margin: 0 0 4px; font-size: .95rem; color: var(--caramel); }
+  .fltrow { display: grid; grid-template-columns: 3.2em repeat(4, minmax(0, 1fr)); gap: 6px 8px; align-items: end; margin-top: 8px; }
+  .fltrow > b { align-self: center; font-size: .9rem; }
+  .fltrow label { font-size: .78rem; margin: 0 0 2px; }
+  .fltrow input { min-width: 0; width: 100%; }
+  @media (max-width: 560px) { .fltrow { grid-template-columns: 1fr 1fr; } .fltrow > b { grid-column: 1 / -1; } }
+  .pitem.flt .pic { background: var(--sage-light); color: var(--sage-text); font-size: 1rem; }
   .pday { border-top: 1px dashed var(--line); padding: 10px 0 4px; }
   .pday:first-of-type { border-top: 0; }
   .pday h3 { margin: 0 0 8px; font-size: .95rem; color: var(--caramel); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -1252,6 +1260,22 @@
     <div class="card noprint" id="planCard">
       <h2 data-kicker="MY ITINERARY">我的行程（選填）</h2>
       <p class="hint" style="margin-top:0">把排好的行程放進來，記帳時點一下店名就能自動填好項目和類別。行程是從哪裡來的都可以。</p>
+      <div class="fltbox" id="fltBox">
+        <h3>✈️ 來回航班（選填）</h3>
+        <p class="hint" style="margin:0">填起飛和抵達時間就好，會顯示在下面第一天和最後一天的行程裡。日期沒填會用出發、回程日期。</p>
+        <div class="fltrow"><b>去程</b>
+          <div><label for="fOutDate">日期</label><input id="fOutDate" type="date" data-f="out.date"></div>
+          <div><label for="fOutDep">起飛</label><input id="fOutDep" type="time" data-f="out.dep"></div>
+          <div><label for="fOutArr">抵達</label><input id="fOutArr" type="time" data-f="out.arr"></div>
+          <div><label for="fOutNo">航班（選填）</label><input id="fOutNo" type="text" maxlength="20" placeholder="例如 CI120" data-f="out.no"></div>
+        </div>
+        <div class="fltrow"><b>回程</b>
+          <div><label for="fRetDate">日期</label><input id="fRetDate" type="date" data-f="ret.date"></div>
+          <div><label for="fRetDep">起飛</label><input id="fRetDep" type="time" data-f="ret.dep"></div>
+          <div><label for="fRetArr">抵達</label><input id="fRetArr" type="time" data-f="ret.arr"></div>
+          <div><label for="fRetNo">航班（選填）</label><input id="fRetNo" type="text" maxlength="20" placeholder="例如 CI121" data-f="ret.no"></div>
+        </div>
+      </div>
       <div class="actions" style="margin-top:0"><button type="button" class="small" id="planFileTop">匯入行程檔案（PDF、文字檔）</button></div>
       <details class="more pastebox" id="pasteBox">
         <summary>或貼上整段行程（從備忘錄、LINE、Google 文件複製）</summary>
@@ -1502,8 +1526,21 @@
       travelers: 0, totalBudget: 0, reserve: 0, catBudgets: cb, dailyLimit: 0, alertPct: 80, presetRates: {},
       cardFee: 1.5, cashback: 0, tripBudget: 0, poolAlert: 0, displayCur: '', contributions: [],
       note: '', archived: false, members: [], rates: {}, lastCurrency: 'TWD',
-      expenses: [], exchanges: [], settlements: [], plan: [], lastPayer: '', lastPay: '', createdAt: Date.now()
+      expenses: [], exchanges: [], settlements: [], plan: [], flights: blankFlights(), lastPayer: '', lastPay: '', createdAt: Date.now()
     };
+  }
+  // 來回航班：只記日期、起飛和抵達時間，航班號碼選填
+  function blankFlights() { return { out: { date: '', dep: '', arr: '', no: '' }, ret: { date: '', dep: '', arr: '', no: '' } }; }
+  function normFlights(f) {
+    var o = blankFlights();
+    if (f && typeof f === 'object') ['out', 'ret'].forEach(function (k) {
+      var x = f[k] || {};
+      if (/^\d{4}-\d{2}-\d{2}$/.test(x.date)) o[k].date = x.date;
+      if (/^\d{2}:\d{2}$/.test(x.dep)) o[k].dep = x.dep;
+      if (/^\d{2}:\d{2}$/.test(x.arr)) o[k].arr = x.arr;
+      if (x.no) o[k].no = String(x.no).slice(0, 20);
+    });
+    return o;
   }
   function normTrip(d) {
     var t = blankTrip();
@@ -1532,6 +1569,7 @@
     t.plan = Array.isArray(d.plan) ? d.plan.filter(function (x) { return x && x.name; }).map(function (x) {
       return { id: String(x.id || uid('p')), day: Math.max(1, Math.round(Number(x.day)) || 1), name: String(x.name).slice(0, 60), cat: CATEGORIES.indexOf(x.cat) >= 0 ? x.cat : '其他', amt: toNum(x.amt), cur: validCur(x.cur) ? x.cur : 'TWD' };
     }) : [];
+    t.flights = normFlights(d.flights);
     t.lastPayer = typeof d.lastPayer === 'string' ? d.lastPayer : '';
     t.lastPay = PAYS.indexOf(d.lastPay) >= 0 ? d.lastPay : '';
     t.cardFee = (d.cardFee !== undefined && d.cardFee !== '' && isFinite(Number(d.cardFee)) && Number(d.cardFee) >= 0) ? Number(d.cardFee) : 1.5;
@@ -3220,18 +3258,47 @@
   }
   function planAmtText(x) { return x.amt > 0 ? '預估 ' + (x.cur === 'TWD' ? money(x.amt) : curName(x.cur) + ' ' + num(x.amt)) : ''; }
   function planTWD(t, x) { if (!(x.amt > 0)) return 0; if (x.cur === 'TWD') return x.amt; var r = curRate(t, x.cur); return r ? x.amt * r : 0; }
-  function planDays(t) { var mx = t.plan.reduce(function (a, x) { return Math.max(a, x.day); }, 0); return Math.max(mx, planAddOpen); }
+  function planDays(t) { var mx = t.plan.reduce(function (a, x) { return Math.max(a, x.day); }, 0); var fd = fltDays(t); return Math.max(mx, planAddOpen, fd.out || 0, fd.ret || 0); }
+  // 航班排在第幾天：有日期就照日期算，沒有就去程第 1 天、回程最後一天
+  function fltDays(t) {
+    var f = t.flights || blankFlights(), r = {}, has = function (x) { return x.dep || x.arr || x.no || x.date; };
+    if (has(f.out)) { var d1 = f.out.date || t.startDate; r.out = t.startDate && d1 ? Math.max(1, dayDiff(t.startDate, d1) + 1) : 1; }
+    if (has(f.ret)) {
+      var d2 = f.ret.date || t.endDate;
+      var last = Math.max(tripDays(t), t.plan.reduce(function (a, x) { return Math.max(a, x.day); }, 0), r.out || 1);
+      r.ret = t.startDate && d2 ? Math.max(1, dayDiff(t.startDate, d2) + 1) : last;
+    }
+    return r;
+  }
+  function fltText(x) {
+    var tm = (x.dep ? x.dep + ' 起飛' : '') + (x.dep && x.arr ? ' → ' : '') + (x.arr ? x.arr + ' 抵達' : '');
+    return (tm || '時間未填') + (x.no ? '・' + x.no : '');
+  }
+  function fltItem(k, x) {
+    return '<div class="pitem flt"><span class="pic" aria-hidden="true">✈️</span><div class="pn"><b>' + (k === 'out' ? '去程航班' : '回程航班') + '</b><span>' + esc(fltText(x)) + '</span></div></div>';
+  }
+  function fillFlights(t) {
+    var f = t.flights || blankFlights();
+    Array.prototype.forEach.call(document.querySelectorAll('#fltBox [data-f]'), function (el) {
+      var p = el.dataset.f.split('.'); if (document.activeElement !== el) el.value = f[p[0]][p[1]] || '';
+    });
+    $('fOutDate').title = !f.out.date && t.startDate ? '沒填會用出發日期 ' + md(t.startDate) : '';
+    $('fRetDate').title = !f.ret.date && t.endDate ? '沒填會用回程日期 ' + md(t.endDate) : '';
+  }
   function renderPlan() {
-    var t = T(), days = planDays(t), h = '';
+    var t = T(), days = planDays(t), h = '', fd = fltDays(t);
+    fillFlights(t);
     var usedNames = {}; t.expenses.forEach(function (e) { usedNames[e.item] = 1; });
     for (var d = 1; d <= days; d++) {
       var items = t.plan.filter(function (x) { return x.day === d; });
       var date = t.startDate ? addDay(t.startDate, d - 1) : '';
       h += '<div class="pday"><h3><span>第 ' + d + ' 天' + (date ? '・' + md(date) : '') + '</span><button type="button" class="small secondary" data-pa="add" data-day="' + d + '">＋ 新增</button></h3>';
+      if (fd.out === d) h += fltItem('out', t.flights.out);
       h += items.map(function (x) {
         return '<div class="pitem"><span class="pic">' + catIcon(x.cat) + '</span><div class="pn"><b>' + esc(x.name) + (usedNames[x.name] ? '<span class="done">已記帳</span>' : '') + '</b><span>' + esc(x.cat) + (x.amt > 0 ? '・' + esc(planAmtText(x)) : '') + '</span></div>' +
           '<button type="button" class="small danger" data-pa="del" data-id="' + esc(x.id) + '" aria-label="刪除 ' + esc(x.name) + '">刪除</button></div>';
-      }).join('') || '<p class="hint" style="margin:0 0 6px">還沒有行程。</p>';
+      }).join('') || (fd.out === d || fd.ret === d ? '' : '<p class="hint" style="margin:0 0 6px">還沒有行程。</p>');
+      if (fd.ret === d) h += fltItem('ret', t.flights.ret);
       if (planAddOpen === d) {
         h += '<div class="padd"><label for="paName">名稱</label><input id="paName" type="text" maxlength="60" placeholder="例如：一蘭拉麵">' +
           '<label>類別</label><div class="chips cats" id="paCats">' + CATEGORIES.map(function (c, i) { return '<button type="button" class="chip" data-pc="' + esc(c) + '" aria-pressed="false">' + ico('c' + i) + '<span>' + (({ 'ETC／高速公路費': 'ETC 過路費', '景點門票': '門票' })[c] || c) + '</span></button>'; }).join('') + '</div>' +
@@ -3418,6 +3485,12 @@
     }
   });
   $('planAddDay').addEventListener('click', function () { var t = T(); planAddOpen = planDays(t) + 1; renderPlan(); });
+  $('fltBox').addEventListener('change', function (e) {
+    var el = e.target; if (!el.dataset || !el.dataset.f) return;
+    var t = T(), p = el.dataset.f.split('.'); t.flights = normFlights(t.flights);
+    t.flights[p[0]][p[1]] = el.type === 'text' ? el.value.trim().slice(0, 20) : el.value;
+    t.flights = normFlights(t.flights); save(); renderPlan();
+  });
   $('planClear').addEventListener('click', function () { if (confirm('確定要清空這趟旅行的所有行程嗎？已經記的帳不會受影響。')) { T().plan = []; save(); renderPlan(); } });
   $('planBudget').addEventListener('click', function () {
     var t = T(), byCat = {};
