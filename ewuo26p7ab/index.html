@@ -1772,9 +1772,10 @@
     if (!t.totalBudget && !t.tripBudget) { tv = '—'; th0 = '先到「旅行」分頁設定總預算（或旅途現場預算）和出發、回程日期。'; }
     else if (!daysAll) { tv = '—'; th0 = '到「旅行」分頁設定出發和回程日期，就能算出每天可以花多少。'; }
     else if (td0 < t.startDate) {
-      var per = tripBudget / daysAll;
+      // 還沒出發：旅途現場預算先扣掉已經記下的旅途花費（不是行前已付的），再平均到每一天
+      var per = Math.max(0, tripBudget - tripSpent) / daysAll;
       tv = money(per); ts = (fx2(t, per) ? fx2(t, per) + '・' : '') + '出發後平均每天可用（共 ' + daysAll + ' 天）';
-      th0 = '旅途現場預算 ' + money(tripBudget) + (t.tripBudget ? '' : '（總預算 − 備用金 − 行前已付）') + '。';
+      th0 = '旅途現場預算 ' + money(tripBudget) + (t.tripBudget ? '' : '（總預算 − 備用金 − 行前已付）') + (tripSpent ? '，已先扣掉記好的旅途花費 ' + money(tripSpent) : '') + '。';
     } else if (td0 > t.endDate) {
       tv = '旅程已結束'; ts = '旅途花費 ' + money(tripSpent) + '，旅途現場預算 ' + money(tripBudget);
       th0 = tripSpent > tripBudget ? '旅途中超出預算 ' + money(tripSpent - tripBudget) + '。' : '旅途中省下 ' + money(tripBudget - tripSpent) + '。';
@@ -3535,7 +3536,7 @@
     spent = Math.round(spent * 100) / 100;
     var days = tripDays(t), tripBudget = tripBudgetOf(t), tripSpent = spent - pre, phase = 'none', dayN = 0, daysLeft = 0, daily = 0, todaySpent = byDate[td] || 0;
     if (days) {
-      if (td < t.startDate) { phase = 'before'; daysLeft = days; daily = tripBudget / days; }
+      if (td < t.startDate) { phase = 'before'; daysLeft = days; daily = Math.max(0, tripBudget - tripSpent) / days; }
       else if (td > t.endDate) { phase = 'after'; }
       else { phase = 'during'; dayN = dayDiff(t.startDate, td) + 1; daysLeft = dayDiff(td, t.endDate) + 1; daily = (tripBudget - (tripSpent - todaySpent)) / daysLeft; }
     }
