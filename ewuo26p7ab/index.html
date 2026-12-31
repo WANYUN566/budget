@@ -1647,7 +1647,7 @@
     if (!split.length) return amt; // 沒設定分攤：當作自己的花費
     if (split.indexOf(t.mine) < 0) return 0;
     var tw = split.reduce(function (a, n) { return a + shareOf(e, n); }, 0);
-    return Math.round(amt * shareOf(e, t.mine) / tw * 100) / 100;
+    return Math.round(amt * shareOf(e, t.mine) / tw); // 分到整數元，已花費＋剩餘才會剛好等於總預算
   }
   function counted(t) {
     var ex = t.expenses.filter(function (e) { return !e.proxy; });
