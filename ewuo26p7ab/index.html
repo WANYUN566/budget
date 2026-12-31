@@ -1389,6 +1389,11 @@
         <input id="members" type="text" placeholder="例如：我、小美、阿明">
         <p class="hint" style="margin-top:6px">用頓號或逗號分隔名字。填寫後，記帳時可以選擇誰付錢、誰分攤；一個人旅行可以留白。</p>
       </div>
+      <div class="field" id="mineWrap" hidden>
+        <label for="tMine">預算怎麼算</label>
+        <select id="tMine"></select>
+        <p class="hint" style="margin-top:6px">選「只算某人分攤的那份」時，總覽、類別預算、每日可花都只算那個人該付的部分（例如兩人分攤的住宿只算一半）；適合預算是填自己一個人的錢。分帳不受影響，照樣算整筆。</p>
+      </div>
       <div class="field">
         <label for="tNote">旅行備註（選填）</label>
         <textarea id="tNote" placeholder="例如：住宿已付訂金、記得退稅"></textarea>
@@ -1531,7 +1536,7 @@
       id: uid('t'), name: name || '', destination: '', startDate: '', endDate: '',
       travelers: 0, totalBudget: 0, reserve: 0, catBudgets: cb, dailyLimit: 0, alertPct: 80, presetRates: {},
       cardFee: 1.5, cashback: 0, tripBudget: 0, poolAlert: 0, displayCur: '', contributions: [],
-      note: '', archived: false, members: [], rates: {}, lastCurrency: 'TWD',
+      note: '', archived: false, members: [], mine: '', rates: {}, lastCurrency: 'TWD',
       expenses: [], exchanges: [], settlements: [], plan: [], flights: blankFlights(), lastPayer: '', lastPay: '', createdAt: Date.now()
     };
   }
@@ -1576,6 +1581,7 @@
       return { id: String(x.id || uid('p')), day: Math.max(1, Math.round(Number(x.day)) || 1), name: String(x.name).slice(0, 60), cat: CATEGORIES.indexOf(x.cat) >= 0 ? x.cat : '其他', amt: toNum(x.amt), cur: validCur(x.cur) ? x.cur : 'TWD' };
     }) : [];
     t.flights = normFlights(d.flights);
+    t.mine = typeof d.mine === 'string' ? d.mine : '';
     t.lastPayer = typeof d.lastPayer === 'string' ? d.lastPayer : '';
     t.lastPay = PAYS.indexOf(d.lastPay) >= 0 ? d.lastPay : '';
     t.cardFee = (d.cardFee !== undefined && d.cardFee !== '' && isFinite(Number(d.cardFee)) && Number(d.cardFee) >= 0) ? Number(d.cardFee) : 1.5;
@@ -1623,7 +1629,7 @@
   }
   function travelers(t) { return t.travelers || t.members.length || 1; }
   function preSpentOf(t) {
-    return t.expenses.reduce(function (a, e) { return a + (e.pre && !e.proxy ? (Number(e.amount) || 0) : 0); }, 0);
+    return counted(t).reduce(function (a, e) { return a + (e.pre ? (Number(e.amount) || 0) : 0); }, 0);
   }
   function tripBudgetOf(t) { return t.tripBudget || Math.max(0, t.totalBudget - t.reserve - preSpentOf(t)); }
   function dailyLimit(t) {
@@ -1632,7 +1638,22 @@
     if (d && (t.totalBudget || t.tripBudget)) return { v: tripBudgetOf(t) / d, auto: true };
     return { v: 0, auto: false };
   }
-  function counted(t) { return t.expenses.filter(function (e) { return !e.proxy; }); }
+  // 「預算只算我分攤的那份」：t.mine 是旅伴裡的「我」；沒設定就算整筆
+  function mineOn(t) { return !!(t.mine && t.members.indexOf(t.mine) >= 0); }
+  function mineAmt(t, e) {
+    var amt = Number(e.amount) || 0;
+    if (!mineOn(t)) return amt;
+    var split = (e.split || []).filter(function (n) { return t.members.indexOf(n) >= 0; });
+    if (!split.length) return amt; // 沒設定分攤：當作自己的花費
+    if (split.indexOf(t.mine) < 0) return 0;
+    var tw = split.reduce(function (a, n) { return a + shareOf(e, n); }, 0);
+    return Math.round(amt * shareOf(e, t.mine) / tw * 100) / 100;
+  }
+  function counted(t) {
+    var ex = t.expenses.filter(function (e) { return !e.proxy; });
+    if (!mineOn(t)) return ex;
+    return ex.map(function (e) { var c = {}; for (var k in e) c[k] = e[k]; c.amount = mineAmt(t, e); return c; });
+  }
   function totalSpent(t) {
     return counted(t).reduce(function (s, e) { return s + (Number(e.amount) || 0); }, 0);
   }
@@ -2324,6 +2345,7 @@
       if (e.proxy) meta.push('代購' + (e.proxyFor ? '：幫' + esc(e.proxyFor) + '買' : '') + '・' + (e.proxyGot ? '已收款' : '未收款') + '（不算旅遊花費）');
       if (info.length) meta.push(info.map(esc).join('・'));
       if (e.payer) meta.push('付款：' + esc(payerName(e.payer)) + (e.split && e.split.length ? '・分攤：' + e.split.map(function (n) { return esc(n) + (e.shares ? '×' + num(shareOf(e, n)) : ''); }).join('、') : ''));
+      if (!e.proxy && mineOn(t) && e.split && e.split.length > 1) meta.push(esc(t.mine) + '的那份：' + money(mineAmt(t, e)));
       if (e.note) meta.push('備註：' + esc(e.note));
       var amtMeta = (e.currency && e.currency !== 'TWD')
         ? '<span class="meta">' + curName(e.currency) + ' ' + num(e.foreignAmount) + '・匯率 ' + num(e.rate) + (e.cardAdj ? '・刷卡 ' + (e.cardAdj > 0 ? '+' : '') + num(e.cardAdj) + '%' : '') + '</span>' : '';
@@ -2580,9 +2602,18 @@
     $('tRateCur').value = firstSet || 'JPY';
     renderRateField();
     $('members').value = t.members.join('、');
+    fillMine(t.mine);
     $('tNote').value = t.note;
     $('tripError').textContent = '';
     updateBudgetHint();
+  }
+  function fillMine(cur) {
+    var m = parseMembers($('members').value);
+    $('mineWrap').hidden = m.length < 2;
+    $('tMine').innerHTML = '<option value="">整筆金額（全部旅伴一起的預算）</option>' + m.map(function (n) {
+      return '<option value="' + esc(n) + '">只算「' + esc(n) + '」分攤的那份</option>';
+    }).join('');
+    $('tMine').value = m.indexOf(cur) >= 0 ? cur : '';
   }
   function updateBudgetHint() {
     var sum = 0;
@@ -2650,6 +2681,7 @@
     t.presetRates = {};
     Object.keys(draftRates).forEach(function (c) { if (draftRates[c] > 0) t.presetRates[c] = draftRates[c]; });
     t.members = parseMembers($('members').value);
+    t.mine = t.members.length > 1 && t.members.indexOf($('tMine').value) >= 0 ? $('tMine').value : '';
     if (t.members.length > (t.travelers || 0)) t.travelers = t.members.length;
     t.note = $('tNote').value.trim();
     save();
@@ -2809,6 +2841,7 @@
   $('saveBudget').addEventListener('click', saveTrip);
   $('tRateVal').addEventListener('input', function () { draftRates[$('tRateCur').value] = toNum(this.value); renderRateField_hintOnly(); });
   $('tRateCur').addEventListener('change', renderRateField);
+  $('members').addEventListener('input', function () { fillMine($('tMine').value); });
   ['totalBudget', 'tStart', 'tEnd', 'tTravelers', 'tReserve', 'members', 'tTripBudget'].forEach(function (id) {
     $(id).addEventListener('input', updateBudgetHint);
   });
@@ -3567,7 +3600,7 @@
     $('dashStatus').className = 'dash-status lv' + lv; $('dashStatus').textContent = st;
     var k = [
       ['總預算', t.totalBudget ? money(t.totalBudget) : '—', ''],
-      ['已花費', money(D.spent), D.pre ? '含行前已付 ' + money(D.pre) : ''],
+      ['已花費', money(D.spent), [mineOn(t) ? '只算' + t.mine + '的那份' : '', D.pre ? '含行前已付 ' + money(D.pre) : ''].filter(Boolean).join('・')],
       ['使用率', t.totalBudget ? Math.floor(D.pct) + '%' : '—', ''],
       ['今日花費', money(D.todaySpent), ''],
       ['剩餘天數', D.phase === 'during' ? D.daysLeft + ' 天' : D.phase === 'before' ? D.days + ' 天' : D.phase === 'after' ? '0 天' : '—', D.phase === 'during' ? '含今天' : ''],
